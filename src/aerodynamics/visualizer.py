@@ -57,7 +57,6 @@ class AerodynamicsVisualizer:
                 cmap=self.config.cmap_pressure,
                 show_edges=True,
                 edge_color="gray",
-                scalars_name="Cp",
                 smooth_shading=True
             )
         else:
@@ -70,8 +69,13 @@ class AerodynamicsVisualizer:
             )
 
     def update_pressure(self, cp: np.ndarray):
+        self._current_cp = cp
         if self._mesh_actor is not None and self._plotter is not None:
-            self._plotter.update_scalars(cp, render=False)
+            points = self._mesh_actor.GetMapper().GetInput()
+            vtk_arr = _vtk.numpy_to_vtk(cp, deep=True)
+            points.GetPointData().SetScalars(vtk_arr)
+            points.Modified()
+            self._plotter.render()
 
     def add_streamlines(self, velocity: Tuple[float, float, float],
                        num_lines: int = 20,
@@ -221,22 +225,19 @@ class AerodynamicsVisualizer:
             callback=self._on_velocity_change,
             rng=velocity_range,
             value=50.0,
-            title="Velocity (m/s)",
-            event_type="end"
+            title="Velocity (m/s)"
         )
         self._plotter.add_slider_widget(
             callback=self._on_aoa_change,
             rng=aoa_range,
             value=0.0,
-            title="Angle of Attack (deg)",
-            event_type="end"
+            title="Angle of Attack (deg)"
         )
         self._plotter.add_slider_widget(
             callback=self._on_sideslip_change,
             rng=sideslip_range,
             value=0.0,
-            title="Sideslip Angle (deg)",
-            event_type="end"
+            title="Sideslip Angle (deg)"
         )
 
     def _on_velocity_change(self, value: float):
