@@ -4,339 +4,795 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>飞机空气动力学 CFD</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Microsoft YaHei', sans-serif; background: #1a1a2e; color: #eee; overflow: hidden; }
-        #container { display: flex; height: 100vh; }
-        #sidebar { width: 320px; background: #16213e; padding: 20px; display: flex; flex-direction: column; gap: 15px; overflow-y: auto; }
-        #sidebar h1 { font-size: 1.4rem; color: #00d9ff; margin-bottom: 10px; }
-        .control-group { background: #1f4068; border-radius: 8px; padding: 15px; }
-        .control-group h3 { color: #00d9ff; margin-bottom: 10px; font-size: 0.9rem; text-transform: uppercase; }
-        .slider-container { margin-bottom: 15px; }
-        .slider-container label { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 0.85rem; }
-        .slider-container span.value { color: #00d9ff; font-weight: bold; }
-        input[type="range"] { width: 100%; height: 6px; border-radius: 3px; background: #0f3460; outline: none; -webkit-appearance: none; }
-        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #00d9ff; cursor: pointer; }
-        .results { background: #1f4068; border-radius: 8px; padding: 15px; }
-        .results h3 { color: #00d9ff; margin-bottom: 10px; font-size: 0.9rem; text-transform: uppercase; }
-        .result-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #0f3460; }
-        .result-item:last-child { border-bottom: none; }
-        .result-value { color: #00d9ff; font-weight: bold; font-size: 1.1rem; }
-        #viewer { flex: 1; position: relative; }
-        #3d-view { width: 100%; height: 100%; }
-        .status { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,0.7); padding: 8px 12px; border-radius: 4px; font-size: 0.8rem; z-index: 100; }
-        .status.error { color: #ff6b6b; }
-        .status.success { color: #51cf66; }
-        .btn { background: #00d9ff; color: #1a1a2e; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; font-weight: bold; transition: background 0.2s; }
-        .btn:hover { background: #00b8d9; }
-        .btn-secondary { background: #0f3460; color: #eee; }
-        .btn-secondary:hover { background: #1f4068; }
-        #file-input { display: none; }
-        .file-upload { display: flex; gap: 10px; align-items: center; }
-        .legend { position: absolute; bottom: 20px; right: 20px; background: rgba(0,0,0,0.8); padding: 10px; border-radius: 5px; }
-        .legend-title { font-size: 0.8rem; margin-bottom: 5px; }
-        canvas { display: block; }
-        .loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 1.2rem; color: #00d9ff; z-index: 100; }
-    </style>
+    <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
-    <div id="container">
-        <div id="sidebar">
-            <h1>气动计算控制面板</h1>
-            <div class="control-group">
-                <h3>流动参数</h3>
-                <div class="slider-container">
-                    <label>速度 (m/s) <span id="velocity-value" class="value">50</span></label>
-                    <input type="range" id="velocity" min="10" max="200" value="50">
-                </div>
-                <div class="slider-container">
-                    <label>迎角 (度) <span id="aoa-value" class="value">0</span></label>
-                    <input type="range" id="aoa" min="-20" max="20" value="0">
-                </div>
-                <div class="slider-container">
-                    <label>侧滑角 (度) <span id="sideslip-value" class="value">0</span></label>
-                    <input type="range" id="sideslip" min="-15" max="15" value="0">
-                </div>
+    <div id="sidebar">
+        <h1>✈ 气动计算控制面板</h1>
+
+        <div class="section">
+            <div class="section-title">模型加载</div>
+            <div class="file-row">
+                <button class="btn btn-secondary" id="btn-upload">📁 上传 STL</button>
+                <button class="btn btn-primary" id="btn-sample">示例机翼</button>
             </div>
-            <div class="control-group">
-                <h3>网格</h3>
-                <div class="file-upload">
-                    <button class="btn" onclick="document.getElementById('file-input').click()">上传STL文件</button>
-                    <button class="btn btn-secondary" onclick="createSampleMesh()">示例机翼</button>
+            <input type="file" id="file-input" accept=".stl">
+            <div id="mesh-info">未加载网格</div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">风参数</div>
+
+            <div class="slider-row">
+                <div class="slider-label">
+                    <span>风速 (m/s)</span>
+                    <span class="val" id="velocity-val">50</span>
                 </div>
-                <input type="file" id="file-input" accept=".stl" onchange="uploadMesh(this.files[0])">
-                <p id="mesh-info" style="margin-top:10px;font-size:0.8rem;color:#888">未加载网格</p>
+                <input type="range" id="velocity" min="1" max="300" value="50">
             </div>
-            <div class="results">
-                <h3>气动系数</h3>
-                <div class="result-item">
-                    <span>升力系数 (CL)</span>
-                    <span id="cl-value" class="result-value">--</span>
+
+            <div class="slider-row">
+                <div class="slider-label">
+                    <span>攻角 (°)</span>
+                    <span class="val" id="aoa-val">0</span>
                 </div>
-                <div class="result-item">
-                    <span>阻力系数 (CD)</span>
-                    <span id="cd-value" class="result-value">--</span>
-                </div>
+                <input type="range" id="aoa" min="-30" max="30" value="0">
             </div>
-            <div class="control-group">
-                <h3>视图选项</h3>
-                <div class="slider-container">
-                    <label>压力范围</label>
-                    <input type="range" id="pressure-scale" min="0.1" max="3" value="1" step="0.1">
+
+            <div class="slider-row">
+                <div class="slider-label">
+                    <span>侧滑角 (°)</span>
+                    <span class="val" id="sideslip-val">0</span>
                 </div>
-                <button class="btn btn-secondary" onclick="toggleWireframe()">切换线框</button>
-                <button class="btn btn-secondary" onclick="resetCamera()">重置视角</button>
+                <input type="range" id="sideslip" min="-30" max="30" value="0">
+            </div>
+
+            <div class="slider-row">
+                <div class="slider-label">
+                    <span>空气密度 (kg/m³)</span>
+                    <span class="val" id="density-val">1.225</span>
+                </div>
+                <input type="range" id="density" min="0.1" max="2.0" value="1.225" step="0.005">
+            </div>
+
+            <div class="slider-row">
+                <div class="slider-label">
+                    <span>风源位置 X</span>
+                    <span class="val" id="seedx-val">-2.0</span>
+                </div>
+                <input type="range" id="seedx" min="-10" max="0" value="-2" step="0.1">
+            </div>
+
+            <div class="divider"></div>
+            <div style="font-size:0.75rem;color:#888;margin-bottom:6px;">速度三分量</div>
+            <div class="number-row">
+                <label>Vy</label>
+                <input type="number" id="vy" value="0" step="1">
+                <label>Vz</label>
+                <input type="number" id="vz" value="0" step="1">
+            </div>
+
+            <div class="slider-row" style="margin-top:10px;">
+                <div class="slider-label">
+                    <span>马赫数</span>
+                    <span class="val" id="mach-val">0.15</span>
+                </div>
+                <input type="range" id="mach" min="0.01" max="1.0" value="0.15" step="0.01">
             </div>
         </div>
-        <div id="viewer">
-            <div id="3d-view"></div>
-            <div id="status" class="status"></div>
-            <div id="loading" class="loading">加载中...</div>
-            <div class="legend">
-                <div class="legend-title">压力系数 (Cp)</div>
-                <canvas id="colorbar" width="150" height="20"></canvas>
+
+        <div class="section">
+            <div class="section-title">可视化模式（可多选叠加）</div>
+            <div class="viz-grid">
+                <label class="viz-item">
+                    <input type="checkbox" id="viz-pressure" checked> 表面压力云图
+                </label>
+                <label class="viz-item">
+                    <input type="checkbox" id="viz-streamlines"> 流线追踪
+                </label>
+                <label class="viz-item">
+                    <input type="checkbox" id="viz-vector"> 矢量箭头
+                </label>
+                <label class="viz-item">
+                    <input type="checkbox" id="viz-slice"> 压力切片
+                </label>
+                <label class="viz-item">
+                    <input type="checkbox" id="viz-particles"> 动态粒子
+                </label>
+                <label class="viz-item">
+                    <input type="checkbox" id="viz-contour"> 等值面
+                </label>
+            </div>
+
+            <div class="color-scheme-row" style="margin-top:10px;">
+                <label>颜色映射</label>
+                <select id="color-scheme">
+                    <option value="RdBu_r">红蓝渐变 (RdBu)</option>
+                    <option value="viridis">Viridis</option>
+                    <option value="plasma">Plasma</option>
+                    <option value="inferno">Inferno</option>
+                    <option value="coolwarm">冷暖色</option>
+                </select>
+            </div>
+
+            <div class="slider-row" style="margin-top:10px;">
+                <div class="slider-label">
+                    <span>透明度</span>
+                    <span class="val" id="opacity-val">1.0</span>
+                </div>
+                <input type="range" id="opacity" min="0.1" max="1.0" value="1.0" step="0.1">
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">操作</div>
+            <div class="btn-row">
+                <button class="btn btn-primary" id="btn-solve">🔄 立即计算</button>
+                <button class="btn btn-secondary" id="btn-auto">自动更新</button>
+            </div>
+            <div style="margin-top:8px;">
+                <div class="btn-row">
+                    <button class="btn btn-secondary" id="btn-wireframe">切换线框</button>
+                    <button class="btn btn-secondary" id="btn-reset-camera">重置视角</button>
+                    <button class="btn btn-danger" id="btn-reset">重置</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title">计算结果</div>
+            <div class="result-grid">
+                <div class="result-card">
+                    <div class="label">升力系数 CL</div>
+                    <div class="value" id="cl-value">--</div>
+                </div>
+                <div class="result-card">
+                    <div class="label">阻力系数 CD</div>
+                    <div class="value" id="cd-value">--</div>
+                </div>
             </div>
         </div>
     </div>
-    <script src="/static/three.min.js"></script>
-    <script>
-        var scene, camera, renderer, mesh;
-        var meshData = null;
-        var pressureData = [];
-        var isWireframe = false;
-        var colorScale = { min: -2, max: 1 };
-        var isLoading = false;
-        var isSolving = false;
-        var solveTimeout = null;
-        var isDragging = false, isRightDragging = false;
-        var prevMouse = { x: 0, y: 0 };
-        var cameraTarget = new THREE.Vector3(0, 0, 0);
-        var cameraRadius = 12;
-        var cameraTheta = Math.PI / 4;
-        var cameraPhi = Math.PI / 4;
 
-        function initCamera() {
-            camera.position.x = cameraTarget.x + cameraRadius * Math.sin(cameraPhi) * Math.cos(cameraTheta);
-            camera.position.y = cameraTarget.y + cameraRadius * Math.cos(cameraPhi);
-            camera.position.z = cameraTarget.z + cameraRadius * Math.sin(cameraPhi) * Math.sin(cameraTheta);
-            camera.lookAt(cameraTarget);
+    <div id="viewport">
+        <div id="loading">加载中...</div>
+        <div id="status-msg"></div>
+        <div class="legend-box">
+            <div>压力系数 Cp</div>
+            <div class="legend-bar" id="legend-bar"></div>
+            <div class="legend-labels">
+                <span id="cp-min">-2.0</span>
+                <span id="cp-max">1.0</span>
+            </div>
+        </div>
+        <div id="status-bar">
+            <span><span class="dot"></span><span id="status-text">就绪</span></span>
+            <span id="mesh-stats">面片数: 0</span>
+        </div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.157.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.157.0/examples/jsm/"
         }
+    }
+    </script>
 
-        function init() {
-            var container = document.getElementById('3d-view');
-            if (!container) { console.error('3d-view not found'); return; }
-            var width = container.clientWidth || 800;
-            var height = container.clientHeight || 600;
-            scene = new THREE.Scene();
-            scene.background = new THREE.Color(0x1a1a2e);
-            camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
-            renderer = new THREE.WebGLRenderer({ antialias: true });
-            renderer.setSize(width, height);
-            container.appendChild(renderer.domElement);
-            initCamera();
-            scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-            var dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
-            dirLight.position.set(10, 20, 10);
-            scene.add(dirLight);
-            scene.add(new THREE.GridHelper(20, 20, 0x444444, 0x222222));
-            scene.add(new THREE.AxesHelper(5));
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-            container.addEventListener('mousedown', function(e) {
-                if (e.button === 0) isDragging = true;
-                else if (e.button === 2) isRightDragging = true;
-                prevMouse = { x: e.clientX, y: e.clientY };
-            });
-            container.addEventListener('mousemove', function(e) {
-                var dx = e.clientX - prevMouse.x;
-                var dy = e.clientY - prevMouse.y;
-                if (isDragging) {
-                    cameraTheta -= dx * 0.01;
-                    cameraPhi = Math.max(0.1, Math.min(Math.PI - 0.1, cameraPhi + dy * 0.01));
-                    initCamera();
-                }
-                if (isRightDragging) {
-                    var panSpeed = 0.01 * cameraRadius;
-                    cameraTarget.x -= dx * panSpeed;
-                    cameraTarget.y += dy * panSpeed;
-                    initCamera();
-                }
-                prevMouse = { x: e.clientX, y: e.clientY };
-            });
-            container.addEventListener('mouseup', function() { isDragging = false; isRightDragging = false; });
-            container.addEventListener('mouseleave', function() { isDragging = false; isRightDragging = false; });
-            container.addEventListener('wheel', function(e) {
-                e.preventDefault();
-                cameraRadius = Math.max(2, Math.min(50, cameraRadius + e.deltaY * 0.01));
-                initCamera();
-            });
-            container.addEventListener('contextmenu', function(e) { e.preventDefault(); });
-            window.addEventListener('resize', function() {
-                var w = container.clientWidth, h = container.clientHeight;
-                camera.aspect = w / h;
-                camera.updateProjectionMatrix();
-                renderer.setSize(w, h);
-            });
-            animate();
-        }
+        class CFDVisualizer {
+            constructor() {
+                this.meshData = null;
+                this.solveResult = null;
+                this.autoUpdate = false;
+                this.isSolving = false;
+                this.solveTimeout = null;
+                this.isWireframe = false;
+                this.mesh = null;
+                this.streamlinesGroup = null;
+                this.vectorFieldGroup = null;
+                this.sliceGroup = null;
+                this.particlesGroup = null;
+                this.contourGroup = null;
+                this.colorScheme = 'RdBu_r';
+                this.opacity = 1.0;
+                this.cpRange = { min: -2, max: 1 };
+                this.velMag = 50;
+                this.aoa = 0;
+                this.sideslip = 0;
+                this.velocity = { magnitude: 50, aoa: 0, sideslip: 0, vx: 50, vy: 0, vz: 0 };
+                this.seedX = -2;
+                this.density = 1.225;
+                this.mach = 0.15;
+                this.animationId = null;
 
-        function animate() { requestAnimationFrame(animate); renderer.render(scene, camera); }
-
-        function resetCamera() { cameraTarget.set(0, 0, 0); cameraRadius = 12; cameraTheta = Math.PI / 4; cameraPhi = Math.PI / 4; initCamera(); }
-
-        function toggleWireframe() {
-            isWireframe = !isWireframe;
-            if (mesh) mesh.material.wireframe = isWireframe;
-        }
-
-        function getPressureColor(cp) {
-            var t = (cp - colorScale.min) / (colorScale.max - colorScale.min);
-            var clampedT = Math.max(0, Math.min(1, t));
-            return new THREE.Color(clampedT, 0.2, 1 - clampedT);
-        }
-
-        function buildMesh(vertices, faces, cp) {
-            if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); }
-            var geo = new THREE.BufferGeometry();
-            var verts = new Float32Array(vertices.flat());
-            var idx = faces.flat();
-            var colors = new Float32Array(vertices.length * 3);
-            var vcCount = new Array(vertices.length).fill(0);
-            var vcSum = new Array(vertices.length).fill(0);
-            for (var i = 0; i < faces.length; i++) {
-                for (var j = 0; j < 3; j++) {
-                    var vid = faces[i][j];
-                    vcSum[vid] += cp[i];
-                    vcCount[vid]++;
-                }
+                this.init();
+                this.bindEvents();
+                this.animate();
             }
-            for (var i = 0; i < vertices.length; i++) {
-                var avgCp = vcCount[i] > 0 ? vcSum[i] / vcCount[i] : 0;
-                var c = getPressureColor(avgCp);
-                colors[i*3] = c.r; colors[i*3+1] = c.g; colors[i*3+2] = c.b;
+
+            init() {
+                const viewport = document.getElementById('viewport');
+                const width = viewport.clientWidth;
+                const height = viewport.clientHeight;
+
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x0d0d1a);
+
+                this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+                this.camera.position.set(5, 3, 5);
+
+                this.renderer = new THREE.WebGLRenderer({ antialias: true });
+                this.renderer.setSize(width, height);
+                this.renderer.setPixelRatio(window.devicePixelRatio);
+                viewport.appendChild(this.renderer.domElement);
+
+                this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+                this.controls.enableDamping = true;
+                this.controls.dampingFactor = 0.05;
+
+                this.scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+                const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                dirLight.position.set(10, 20, 10);
+                this.scene.add(dirLight);
+
+                const gridHelper = new THREE.GridHelper(20, 20, 0x444444, 0x222222);
+                this.scene.add(gridHelper);
+
+                const axesHelper = new THREE.AxesHelper(5);
+                this.scene.add(axesHelper);
+
+                this.groups = {
+                    streamlines: new THREE.Group(),
+                    vectorField: new THREE.Group(),
+                    slice: new THREE.Group(),
+                    particles: new THREE.Group(),
+                    contour: new THREE.Group()
+                };
+                Object.values(this.groups).forEach(g => this.scene.add(g));
+
+                window.addEventListener('resize', () => this.onResize());
             }
-            geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
-            geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-            geo.setIndex(idx);
-            geo.computeVertexNormals();
-            mesh = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, wireframe: isWireframe }));
-            scene.add(mesh);
-            document.getElementById('loading').style.display = 'none';
-            drawColorbar();
-        }
 
-        function drawColorbar() {
-            var canvas = document.getElementById('colorbar');
-            var ctx = canvas.getContext('2d');
-            var grd = ctx.createLinearGradient(0, 0, canvas.width, 0);
-            grd.addColorStop(0, 'blue'); grd.addColorStop(0.5, 'red'); grd.addColorStop(1, 'yellow');
-            ctx.fillStyle = grd;
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.fillStyle = '#fff'; ctx.font = '10px Arial';
-            ctx.fillText(colorScale.max.toFixed(1), canvas.width - 20, 12);
-            ctx.fillText(colorScale.min.toFixed(1), 2, 12);
-        }
-
-        function setStatus(msg, isErr) {
-            var s = document.getElementById('status');
-            s.textContent = msg; s.className = 'status ' + (isErr ? 'error' : 'success');
-            setTimeout(function() { s.textContent = ''; }, 3000);
-        }
-
-        function setLoading(loading) {
-            isLoading = loading;
-            document.getElementById('loading').style.display = loading ? 'block' : 'none';
-        }
-
-        async function createSampleMesh() {
-            if (isLoading) return;
-            try {
-                setLoading(true);
-                setStatus('正在创建网格...');
-                var resp = await fetch('/api/create_sample_mesh', { method: 'POST' });
-                var data = await resp.json();
-                if (data.success) {
-                    meshData = data;
-                    pressureData = new Array(data.n_faces).fill(0);
-                    buildMesh(data.vertices, data.faces, pressureData);
-                    document.getElementById('mesh-info').textContent = '示例机翼: ' + data.n_faces + ' 面板';
-                    setStatus('网格创建成功', false);
-                    runSolve();
-                } else { setStatus('错误: ' + data.error, true); }
-            } catch (e) { setStatus('错误: ' + e.message, true); }
-            finally { setLoading(false); }
-        }
-
-        async function uploadMesh(file) {
-            if (!file || isLoading) return;
-            var formData = new FormData();
-            formData.append('file', file);
-            try {
-                setLoading(true);
-                setStatus('正在上传...');
-                var resp = await fetch('/api/load_mesh', { method: 'POST', body: formData });
-                var data = await resp.json();
-                if (data.success) {
-                    meshData = data;
-                    pressureData = new Array(data.n_faces).fill(0);
-                    buildMesh(data.vertices, data.faces, pressureData);
-                    document.getElementById('mesh-info').textContent = file.name + ': ' + data.n_faces + ' 面板';
-                    setStatus('加载成功', false);
-                    runSolve();
-                } else { setStatus('错误: ' + data.error, true); }
-            } catch (e) { setStatus('错误: ' + e.message, true); }
-            finally { setLoading(false); }
-        }
-
-        async function runSolve() {
-            if (!meshData || isSolving) return;
-            isSolving = true;
-            var vel = parseFloat(document.getElementById('velocity').value);
-            var aoa = parseFloat(document.getElementById('aoa').value) * Math.PI / 180;
-            var side = parseFloat(document.getElementById('sideslip').value) * Math.PI / 180;
-            var v = [vel * Math.cos(aoa) * Math.cos(side), vel * Math.sin(aoa), vel * Math.cos(aoa) * Math.sin(side)];
-            try {
-                var resp = await fetch('/api/solve', {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ velocity: v })
+            bindEvents() {
+                document.getElementById('btn-upload').addEventListener('click', () => {
+                    document.getElementById('file-input').click();
                 });
-                var data = await resp.json();
-                if (data.success) {
-                    pressureData = data.pressure_coefficients;
-                    buildMesh(meshData.vertices, meshData.faces, pressureData);
-                    document.getElementById('cl-value').textContent = data.lift_coefficient.toFixed(3);
-                    document.getElementById('cd-value').textContent = data.drag_coefficient.toFixed(3);
-                    colorScale.min = Math.min.apply(null, pressureData);
-                    colorScale.max = Math.max.apply(null, pressureData);
-                } else { setStatus('错误: ' + data.error, true); }
-            } catch (e) { setStatus('网络错误: ' + e.message, true); }
-            finally { isSolving = false; }
+
+                document.getElementById('file-input').addEventListener('change', (e) => {
+                    if (e.target.files[0]) this.uploadMesh(e.target.files[0]);
+                });
+
+                document.getElementById('btn-sample').addEventListener('click', () => this.createSampleMesh());
+                document.getElementById('btn-solve').addEventListener('click', () => this.runSolve());
+                document.getElementById('btn-wireframe').addEventListener('click', () => this.toggleWireframe());
+                document.getElementById('btn-reset-camera').addEventListener('click', () => this.resetCamera());
+                document.getElementById('btn-reset').addEventListener('click', () => this.resetAll());
+                document.getElementById('btn-auto').addEventListener('click', () => this.toggleAutoUpdate());
+
+                const sliders = [
+                    { id: 'velocity', valId: 'velocity-val', key: 'velMag', suffix: '' },
+                    { id: 'aoa', valId: 'aoa-val', key: 'aoa', suffix: '' },
+                    { id: 'sideslip', valId: 'sideslip-val', key: 'sideslip', suffix: '' },
+                    { id: 'density', valId: 'density-val', key: 'density', suffix: '' },
+                    { id: 'seedx', valId: 'seedx-val', key: 'seedx', suffix: '' },
+                    { id: 'mach', valId: 'mach-val', key: 'mach', suffix: '' }
+                ];
+
+                sliders.forEach(s => {
+                    const slider = document.getElementById(s.id);
+                    slider.addEventListener('input', () => {
+                        document.getElementById(s.valId).textContent = slider.value;
+                        this[s.key] = parseFloat(slider.value);
+                        this.updateVelocityDisplay();
+                        if (this.autoUpdate) this.debounceSolve();
+                    });
+                });
+
+                document.getElementById('vy').addEventListener('input', () => {
+                    if (this.velocity) {
+                        this.velocity.vy = parseFloat(document.getElementById('vy').value);
+                    }
+                    if (this.autoUpdate) this.debounceSolve();
+                });
+
+                document.getElementById('vz').addEventListener('input', () => {
+                    if (this.velocity) {
+                        this.velocity.vz = parseFloat(document.getElementById('vz').value);
+                    }
+                    if (this.autoUpdate) this.debounceSolve();
+                });
+
+                document.getElementById('color-scheme').addEventListener('change', (e) => {
+                    this.colorScheme = e.target.value;
+                    if (this.mesh) this.updateMeshColors();
+                });
+
+                document.getElementById('opacity').addEventListener('input', (e) => {
+                    this.opacity = parseFloat(e.target.value);
+                    document.getElementById('opacity-val').textContent = this.opacity.toFixed(1);
+                    if (this.mesh) {
+                        this.mesh.material.opacity = this.opacity;
+                        this.mesh.material.transparent = this.opacity < 1;
+                    }
+                });
+
+                const vizCheckboxes = ['viz-pressure', 'viz-streamlines', 'viz-vector', 'viz-slice', 'viz-particles', 'viz-contour'];
+                vizCheckboxes.forEach(id => {
+                    document.getElementById(id).addEventListener('change', () => this.updateVisualizations());
+                });
+            }
+
+            updateVelocityDisplay() {
+                this.velocity = {
+                    magnitude: this.velMag,
+                    aoa: this.aoa,
+                    sideslip: this.sideslip,
+                    vx: this.velMag * Math.cos(this.aoa * Math.PI / 180) * Math.cos(this.sideslip * Math.PI / 180),
+                    vy: this.velocity ? this.velocity.vy : 0,
+                    vz: this.velocity ? this.velocity.vz : 0
+                };
+            }
+
+            toggleAutoUpdate() {
+                this.autoUpdate = !this.autoUpdate;
+                const btn = document.getElementById('btn-auto');
+                btn.textContent = this.autoUpdate ? '⏸ 自动更新' : '▶ 自动更新';
+                btn.style.background = this.autoUpdate ? '#27ae60' : '#0f3460';
+            }
+
+            debounceSolve() {
+                if (this.solveTimeout) clearTimeout(this.solveTimeout);
+                this.solveTimeout = setTimeout(() => this.runSolve(), 150);
+            }
+
+            async createSampleMesh() {
+                try {
+                    this.showLoading(true);
+                    const resp = await fetch('/api/create_sample_mesh', { method: 'POST' });
+                    const data = await resp.json();
+                    if (data.success) {
+                        this.meshData = data;
+                        this.buildMesh(data.vertices, data.faces, null);
+                        document.getElementById('mesh-info').textContent = `示例机翼: ${data.n_faces} 面板`;
+                        document.getElementById('mesh-stats').textContent = `面片数: ${data.n_faces}`;
+                        this.showStatus('网格创建成功', 'success');
+                        await this.runSolve();
+                    }
+                } catch (e) {
+                    this.showStatus('错误: ' + e.message, 'error');
+                } finally {
+                    this.showLoading(false);
+                }
+            }
+
+            async uploadMesh(file) {
+                try {
+                    this.showLoading(true);
+                    const formData = new FormData();
+                    formData.append('file', file);
+                    const resp = await fetch('/api/load_mesh', { method: 'POST', body: formData });
+                    const data = await resp.json();
+                    if (data.success) {
+                        this.meshData = data;
+                        this.buildMesh(data.vertices, data.faces, null);
+                        document.getElementById('mesh-info').textContent = `${file.name}: ${data.n_faces} 面板`;
+                        document.getElementById('mesh-stats').textContent = `面片数: ${data.n_faces}`;
+                        this.showStatus('加载成功', 'success');
+                        await this.runSolve();
+                    } else {
+                        this.showStatus('错误: ' + data.error, 'error');
+                    }
+                } catch (e) {
+                    this.showStatus('错误: ' + e.message, 'error');
+                } finally {
+                    this.showLoading(false);
+                }
+            }
+
+            async runSolve() {
+                if (!this.meshData || this.isSolving) return;
+                this.isSolving = true;
+
+                try {
+                    const resp = await fetch('/api/solve', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            velocity_magnitude: this.velMag,
+                            aoa: this.aoa,
+                            sideslip: this.sideslip,
+                            density: this.density,
+                            vy: this.velocity ? this.velocity.vy : 0,
+                            vz: this.velocity ? this.velocity.vz : 0
+                        })
+                    });
+                    const data = await resp.json();
+                    if (data.success) {
+                        this.solveResult = data;
+                        this.cpRange.min = Math.min(...data.pressure_coefficients);
+                        this.cpRange.max = Math.max(...data.pressure_coefficients);
+                        document.getElementById('cp-min').textContent = this.cpRange.min.toFixed(2);
+                        document.getElementById('cp-max').textContent = this.cpRange.max.toFixed(2);
+                        document.getElementById('cl-value').textContent = data.lift_coefficient.toFixed(3);
+                        document.getElementById('cd-value').textContent = data.drag_coefficient.toFixed(3);
+                        this.buildMesh(this.meshData.vertices, this.meshData.faces, data.pressure_coefficients);
+                        this.updateVisualizations();
+                    } else {
+                        this.showStatus('错误: ' + data.error, 'error');
+                    }
+                } catch (e) {
+                    this.showStatus('网络错误: ' + e.message, 'error');
+                } finally {
+                    this.isSolving = false;
+                }
+            }
+
+            getPressureColor(cp) {
+                const t = (cp - this.cpRange.min) / (this.cpRange.max - this.cpRange.min);
+                const clampedT = Math.max(0, Math.min(1, t));
+
+                const colors = {
+                    'RdBu_r': [new THREE.Color(0.05, 0.2, 0.8), new THREE.Color(0.8, 0.2, 0.05)],
+                    'viridis': [new THREE.Color(0.267, 0.004, 0.329), new THREE.Color(0.993, 0.906, 0.144)],
+                    'plasma': [new THREE.Color(0.050, 0.030, 0.527), new THREE.Color(0.920, 0.821, 0.220)],
+                    'inferno': [new THREE.Color(0.001, 0.000, 0.014), new THREE.Color(0.987, 0.991, 0.375)],
+                    'coolwarm': [new THREE.Color(0.059, 0.302, 0.820), new THREE.Color(0.820, 0.302, 0.059)]
+                };
+
+                const [c1, c2] = colors[this.colorScheme] || colors['RdBu_r'];
+                return c1.clone().lerp(c2, clampedT);
+            }
+
+            buildMesh(vertices, faces, cp) {
+                if (this.mesh) {
+                    this.scene.remove(this.mesh);
+                    this.mesh.geometry.dispose();
+                    this.mesh.material.dispose();
+                }
+
+                const geo = new THREE.BufferGeometry();
+                const verts = new Float32Array(vertices.flat());
+                const idx = faces.flat();
+                const colors = new Float32Array(vertices.length * 3);
+                const vcCount = new Array(vertices.length).fill(0);
+                const vcSum = new Array(vertices.length).fill(0);
+
+                if (cp && cp.length === faces.length) {
+                    for (let i = 0; i < faces.length; i++) {
+                        for (let j = 0; j < 3; j++) {
+                            const vid = faces[i][j];
+                            vcSum[vid] += cp[i];
+                            vcCount[vid]++;
+                        }
+                    }
+                }
+
+                for (let i = 0; i < vertices.length; i++) {
+                    const avgCp = vcCount[i] > 0 ? vcSum[i] / vcCount[i] : 0;
+                    const c = cp ? this.getPressureColor(avgCp) : new THREE.Color(0.3, 0.5, 0.8);
+                    colors[i * 3] = c.r;
+                    colors[i * 3 + 1] = c.g;
+                    colors[i * 3 + 2] = c.b;
+                }
+
+                geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+                geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+                geo.setIndex(idx);
+                geo.computeVertexNormals();
+
+                const mat = new THREE.MeshPhongMaterial({
+                    vertexColors: true,
+                    side: THREE.DoubleSide,
+                    wireframe: this.isWireframe,
+                    opacity: this.opacity,
+                    transparent: this.opacity < 1
+                });
+
+                this.mesh = new THREE.Mesh(geo, mat);
+                this.scene.add(this.mesh);
+            }
+
+            updateMeshColors() {
+                if (this.mesh && this.solveResult) {
+                    const geo = this.mesh.geometry;
+                    const colors = geo.attributes.color.array;
+                    const vertices = this.meshData.vertices;
+                    const faces = this.meshData.faces;
+                    const cp = this.solveResult.pressure_coefficients;
+
+                    const vcCount = new Array(vertices.length).fill(0);
+                    const vcSum = new Array(vertices.length).fill(0);
+
+                    for (let i = 0; i < faces.length; i++) {
+                        for (let j = 0; j < 3; j++) {
+                            const vid = faces[i][j];
+                            vcSum[vid] += cp[i];
+                            vcCount[vid]++;
+                        }
+                    }
+
+                    for (let i = 0; i < vertices.length; i++) {
+                        const avgCp = vcCount[i] > 0 ? vcSum[i] / vcCount[i] : 0;
+                        const c = this.getPressureColor(avgCp);
+                        colors[i * 3] = c.r;
+                        colors[i * 3 + 1] = c.g;
+                        colors[i * 3 + 2] = c.b;
+                    }
+
+                    geo.attributes.color.needsUpdate = true;
+                }
+            }
+
+            async updateVisualizations() {
+                if (!this.solveResult) return;
+
+                const vizEnabled = {
+                    pressure: document.getElementById('viz-pressure').checked,
+                    streamlines: document.getElementById('viz-streamlines').checked,
+                    vector: document.getElementById('viz-vector').checked,
+                    slice: document.getElementById('viz-slice').checked,
+                    particles: document.getElementById('viz-particles').checked,
+                    contour: document.getElementById('viz-contour').checked
+                };
+
+                if (vizEnabled.streamlines) await this.showStreamlines();
+                else this.clearGroup('streamlines');
+
+                if (vizEnabled.vector) await this.showVectorField();
+                else this.clearGroup('vectorField');
+
+                if (vizEnabled.slice) await this.showPressureSlice();
+                else this.clearGroup('slice');
+
+                if (vizEnabled.contour) await this.showContour();
+                else this.clearGroup('contour');
+
+                if (vizEnabled.particles) this.showParticles();
+                else this.clearGroup('particles');
+            }
+
+            clearGroup(name) {
+                const group = this.groups[name];
+                while (group.children.length > 0) {
+                    const child = group.children[0];
+                    group.remove(child);
+                    if (child.geometry) child.geometry.dispose();
+                    if (child.material) child.material.dispose();
+                }
+            }
+
+            async showStreamlines() {
+                this.clearGroup('streamlines');
+                try {
+                    const resp = await fetch('/api/streamlines', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            velocity_magnitude: this.velMag,
+                            aoa: this.aoa,
+                            sideslip: this.sideslip,
+                            seed_x: this.seedX,
+                            num_lines: 25,
+                            max_steps: 150,
+                            step_size: 0.1
+                        })
+                    });
+                    const data = await resp.json();
+                    if (data.success && data.lines) {
+                        const group = this.groups.streamlines;
+                        data.lines.forEach((line, idx) => {
+                            if (line.length < 2) return;
+                            const points = line.map(p => new THREE.Vector3(p[0], p[1], p[2]));
+                            const geo = new THREE.BufferGeometry().setFromPoints(points);
+                            const color = new THREE.Color().setHSL(0.6 - idx * 0.02, 0.8, 0.5);
+                            const mat = new THREE.LineBasicMaterial({ color, opacity: 0.6, transparent: true });
+                            group.add(new THREE.Line(geo, mat));
+                        });
+                    }
+                } catch (e) {
+                    console.error('Streamlines error:', e);
+                }
+            }
+
+            async showVectorField() {
+                this.clearGroup('vectorField');
+                try {
+                    const resp = await fetch('/api/vector_field', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            velocity_magnitude: this.velMag,
+                            aoa: this.aoa,
+                            sideslip: this.sideslip,
+                            resolution: 8
+                        })
+                    });
+                    const data = await resp.json();
+                    if (data.success && data.positions) {
+                        const group = this.groups.vectorField;
+                        const arrowScale = 0.3;
+                        for (let i = 0; i < Math.min(data.positions.length, 200); i++) {
+                            const pos = new THREE.Vector3(...data.positions[i]);
+                            const dir = new THREE.Vector3(...data.vectors[i]).normalize();
+                            const arrow = new THREE.ArrowHelper(dir, pos, arrowScale, 0x00ffff, 0.08, 0.05);
+                            group.add(arrow);
+                        }
+                    }
+                } catch (e) {
+                    console.error('Vector field error:', e);
+                }
+            }
+
+            async showPressureSlice() {
+                this.clearGroup('slice');
+                try {
+                    const resp = await fetch('/api/pressure_slice', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ axis: 'xz', position: 0.05, resolution: 30 })
+                    });
+                    const data = await resp.json();
+                    if (data.success && data.points) {
+                        const group = this.groups.slice;
+                        const positions = data.points.map(p => new THREE.Vector3(p[0], p[1], p[2]));
+                        const geo = new THREE.BufferGeometry().setFromPoints(positions);
+                        const mat = new THREE.PointsMaterial({ color: 0x00d9ff, size: 0.08, opacity: 0.7, transparent: true });
+                        group.add(new THREE.Points(geo, mat));
+                    }
+                } catch (e) {
+                    console.error('Pressure slice error:', e);
+                }
+            }
+
+            async showContour() {
+                this.clearGroup('contour');
+                try {
+                    const resp = await fetch('/api/contour', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ levels: 5 })
+                    });
+                    const data = await resp.json();
+                    if (data.success && data.contours) {
+                        const group = this.groups.contour;
+                        data.contours.forEach((c, idx) => {
+                            if (!c.points || c.points.length < 3) return;
+                            const points = c.points.map(p => new THREE.Vector3(p[0], p[1], p[2]));
+                            const geo = new THREE.BufferGeometry().setFromPoints(points);
+                            const hue = idx / data.contours.length;
+                            const color = new THREE.Color().setHSL(hue, 0.8, 0.6);
+                            const mat = new THREE.PointsMaterial({ color, size: 0.06, opacity: 0.8, transparent: true });
+                            group.add(new THREE.Points(geo, mat));
+                        });
+                    }
+                } catch (e) {
+                    console.error('Contour error:', e);
+                }
+            }
+
+            showParticles() {
+                this.clearGroup('particles');
+                const particleCount = 200;
+                const positions = new Float32Array(particleCount * 3);
+                const velocities = [];
+
+                const bounds = this.meshData ? {
+                    x: [-3, 3],
+                    y: [-1, 1],
+                    z: [-2, 2]
+                } : { x: [-3, 3], y: [-1, 1], z: [-2, 2] };
+
+                for (let i = 0; i < particleCount; i++) {
+                    positions[i * 3] = bounds.x[0] + Math.random() * (bounds.x[1] - bounds.x[0]);
+                    positions[i * 3 + 1] = bounds.y[0] + Math.random() * (bounds.y[1] - bounds.y[0]);
+                    positions[i * 3 + 2] = bounds.z[0] + Math.random() * (bounds.z[1] - bounds.z[0]);
+                    velocities.push({ vx: 0.02, vy: 0, vz: 0 });
+                }
+
+                const geo = new THREE.BufferGeometry();
+                geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                const mat = new THREE.PointsMaterial({ color: 0xff6b6b, size: 0.05, opacity: 0.8, transparent: true });
+                const points = new THREE.Points(geo, mat);
+                points.userData = { velocities };
+                this.groups.particles.add(points);
+            }
+
+            toggleWireframe() {
+                this.isWireframe = !this.isWireframe;
+                if (this.mesh) {
+                    this.mesh.material.wireframe = this.isWireframe;
+                }
+            }
+
+            resetCamera() {
+                this.camera.position.set(5, 3, 5);
+                this.controls.target.set(0, 0, 0);
+                this.controls.update();
+            }
+
+            resetAll() {
+                this.velMag = 50;
+                this.aoa = 0;
+                this.sideslip = 0;
+                this.velocity = { magnitude: 50, aoa: 0, sideslip: 0, vx: 50, vy: 0, vz: 0 };
+                this.seedX = -2;
+                this.density = 1.225;
+                this.mach = 0.15;
+                this.autoUpdate = false;
+
+                document.getElementById('velocity').value = 50;
+                document.getElementById('velocity-val').textContent = '50';
+                document.getElementById('aoa').value = 0;
+                document.getElementById('aoa-val').textContent = '0';
+                document.getElementById('sideslip').value = 0;
+                document.getElementById('sideslip-val').textContent = '0';
+                document.getElementById('density').value = 1.225;
+                document.getElementById('density-val').textContent = '1.225';
+                document.getElementById('seedx').value = -2;
+                document.getElementById('seedx-val').textContent = '-2';
+                document.getElementById('mach').value = 0.15;
+                document.getElementById('mach-val').textContent = '0.15';
+                document.getElementById('vy').value = 0;
+                document.getElementById('vz').value = 0;
+                document.getElementById('btn-auto').textContent = '▶ 自动更新';
+                document.getElementById('btn-auto').style.background = '#0f3460';
+
+                this.showStatus('已重置', 'success');
+            }
+
+            showLoading(show) {
+                document.getElementById('loading').classList.toggle('active', show);
+            }
+
+            showStatus(msg, type) {
+                const el = document.getElementById('status-msg');
+                el.textContent = msg;
+                el.className = `show ${type}`;
+                setTimeout(() => { el.classList.remove('show'); }, 3000);
+            }
+
+            onResize() {
+                const viewport = document.getElementById('viewport');
+                const width = viewport.clientWidth;
+                const height = viewport.clientHeight;
+                this.camera.aspect = width / height;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(width, height);
+            }
+
+            animate() {
+                this.animationId = requestAnimationFrame(() => this.animate());
+                this.controls.update();
+
+                if (this.groups.particles.children.length > 0) {
+                    const points = this.groups.particles.children[0];
+                    const positions = points.geometry.attributes.position.array;
+                    const velocities = points.userData.velocities;
+
+                    for (let i = 0; i < velocities.length; i++) {
+                        positions[i * 3] += velocities[i].vx;
+                        positions[i * 3 + 1] += velocities[i].vy;
+                        positions[i * 3 + 2] += velocities[i].vz;
+
+                        if (positions[i * 3] > 3) {
+                            positions[i * 3] = -3;
+                            positions[i * 3 + 1] = -1 + Math.random() * 2;
+                            positions[i * 3 + 2] = -2 + Math.random() * 4;
+                        }
+                    }
+                    points.geometry.attributes.position.needsUpdate = true;
+                }
+
+                this.renderer.render(this.scene, this.camera);
+            }
         }
 
-        function debounceSolve() {
-            if (solveTimeout) clearTimeout(solveTimeout);
-            solveTimeout = setTimeout(runSolve, 150);
-        }
-
-        document.getElementById('velocity').addEventListener('input', function() {
-            document.getElementById('velocity-value').textContent = this.value;
-            debounceSolve();
-        });
-        document.getElementById('aoa').addEventListener('input', function() {
-            document.getElementById('aoa-value').textContent = this.value;
-            debounceSolve();
-        });
-        document.getElementById('sideslip').addEventListener('input', function() {
-            document.getElementById('sideslip-value').textContent = this.value;
-            debounceSolve();
-        });
-        document.getElementById('pressure-scale').addEventListener('input', function() {
-            var s = parseFloat(this.value);
-            colorScale.min = -s; colorScale.max = s;
-            if (meshData && pressureData.length > 0) buildMesh(meshData.vertices, meshData.faces, pressureData);
-        });
-
-        init();
-        createSampleMesh();
+        new CFDVisualizer();
     </script>
 </body>
 </html>

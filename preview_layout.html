@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>布局预览 - 飞机空气动力学 CFD</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+            background: #1a1a2e;
+            color: #e0e0e0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+        /* ========== 侧边栏 ========== */
+        #sidebar {
+            width: 340px;
+            min-width: 340px;
+            background: #16213e;
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            overflow-y: auto;
+            border-right: 1px solid #0f3460;
+        }
+        #sidebar::-webkit-scrollbar { width: 4px; }
+        #sidebar::-webkit-scrollbar-thumb { background: #0f3460; border-radius: 2px; }
+        #sidebar h1 {
+            font-size: 1.2rem;
+            color: #00d9ff;
+            letter-spacing: 1px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #0f3460;
+        }
+        .section {
+            background: #1a1a3e;
+            border-radius: 8px;
+            padding: 12px 14px;
+        }
+        .section-title {
+            font-size: 0.75rem;
+            color: #00d9ff;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .section-title::before {
+            content: '';
+            display: inline-block;
+            width: 3px;
+            height: 12px;
+            background: #00d9ff;
+            border-radius: 2px;
+        }
+
+        /* ========== 滑块 ========== */
+        .slider-row {
+            margin-bottom: 10px;
+        }
+        .slider-row:last-child { margin-bottom: 0; }
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.82rem;
+            margin-bottom: 3px;
+        }
+        .slider-label .val {
+            color: #00d9ff;
+            font-weight: bold;
+            min-width: 36px;
+            text-align: right;
+        }
+        input[type="range"] {
+            width: 100%;
+            height: 5px;
+            border-radius: 3px;
+            background: #0f3460;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #00d9ff;
+            cursor: pointer;
+            border: 2px solid #16213e;
+        }
+        input[type="number"] {
+            width: 60px;
+            background: #0f3460;
+            border: 1px solid #1f4068;
+            color: #e0e0e0;
+            border-radius: 4px;
+            padding: 3px 6px;
+            font-size: 0.82rem;
+            text-align: center;
+        }
+        .number-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        .number-row label {
+            font-size: 0.82rem;
+            min-width: 20px;
+        }
+
+        /* ========== 复选框组 ========== */
+        .viz-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+        .viz-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.82rem;
+            padding: 5px 8px;
+            background: #0f3460;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .viz-item:hover { background: #1f4068; }
+        .viz-item input[type="checkbox"] {
+            accent-color: #00d9ff;
+            width: 14px;
+            height: 14px;
+        }
+
+        /* ========== 按钮 ========== */
+        .btn-row {
+            display: flex;
+            gap: 8px;
+        }
+        .btn {
+            flex: 1;
+            padding: 8px 0;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.82rem;
+            font-weight: bold;
+            transition: all 0.15s;
+        }
+        .btn-primary {
+            background: #00d9ff;
+            color: #1a1a2e;
+        }
+        .btn-primary:hover { background: #00b8d9; }
+        .btn-secondary {
+            background: #0f3460;
+            color: #e0e0e0;
+        }
+        .btn-secondary:hover { background: #1f4068; }
+        .btn-danger {
+            background: #e74c3c;
+            color: #fff;
+        }
+        .btn-danger:hover { background: #c0392b; }
+
+        /* ========== 结果 ========== */
+        .result-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .result-card {
+            background: #0f3460;
+            border-radius: 5px;
+            padding: 8px 10px;
+            text-align: center;
+        }
+        .result-card .label {
+            font-size: 0.7rem;
+            color: #888;
+        }
+        .result-card .value {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #00d9ff;
+            margin-top: 2px;
+        }
+
+        /* ========== 文件上传 ========== */
+        .file-row {
+            display: flex;
+            gap: 8px;
+        }
+        .file-row .btn { flex: none; }
+        #mesh-info {
+            font-size: 0.75rem;
+            color: #888;
+            margin-top: 6px;
+        }
+        #file-input { display: none; }
+
+        /* ========== 3D 视口 ========== */
+        #viewport {
+            flex: 1;
+            position: relative;
+            background: #0d0d1a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #viewport .placeholder {
+            text-align: center;
+            color: #555;
+        }
+        #viewport .placeholder .icon {
+            font-size: 3rem;
+            margin-bottom: 10px;
+        }
+        #viewport .placeholder p {
+            font-size: 0.9rem;
+        }
+
+        /* ========== 状态指示 ========== */
+        #status-bar {
+            position: absolute;
+            bottom: 16px;
+            left: 16px;
+            right: 16px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: #666;
+        }
+        #status-bar .dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #27ae60;
+            margin-right: 4px;
+        }
+
+        /* ========== 图例 ========== */
+        .legend-box {
+            position: absolute;
+            bottom: 50px;
+            right: 16px;
+            background: rgba(0,0,0,0.75);
+            padding: 8px 12px;
+            border-radius: 5px;
+            font-size: 0.75rem;
+        }
+        .legend-bar {
+            width: 140px;
+            height: 12px;
+            border-radius: 3px;
+            margin: 4px 0;
+            background: linear-gradient(to right, #3498db, #2ecc71, #f1c40f, #e74c3c);
+        }
+        .legend-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.65rem;
+            color: #999;
+        }
+
+        /* ========== 分隔线 ========== */
+        .divider {
+            height: 1px;
+            background: #0f3460;
+            margin: 2px 0;
+        }
+    </style>
+</head>
+<body>
+    <!-- ====== 侧边栏 ====== -->
+    <div id="sidebar">
+        <h1>✈ 气动计算控制面板</h1>
+
+        <!-- 文件加载 -->
+        <div class="section">
+            <div class="section-title">模型加载</div>
+            <div class="file-row">
+                <button class="btn btn-secondary" onclick="alert('打开文件选择器')">📁 上传 STL</button>
+                <button class="btn btn-primary" onclick="alert('创建示例机翼')">示例机翼</button>
+            </div>
+            <div id="mesh-info">未加载网格</div>
+        </div>
+
+        <!-- 风参数 -->
+        <div class="section">
+            <div class="section-title">风参数</div>
+
+            <div class="slider-row">
+                <div class="slider-label">
+                    <span>风速 (m/s)</span>
+                    <span class="val">50</span>
+                </div>
+                <input type="range" min="1" max="300" value="50">
+            </div>
+
+            <div class="slider-row">
+                <div class="slider-label">
+                    <span>攻角 (度)</span>
+                    <span class="val">0</span>
+                </div>
+                <input type="range" min="-30" max="30" value="0">
+            </div>
+
+            <div class="slider-row">
+                <div class="slider-label">
+                    <span>侧滑角 (度)</span>
+                    <span class="val">0</span>
+                </div>
+                <input type="range" min="-30" max="30" value="0">
+            </div>
+
+            <div class="slider-row">
+                <div class="slider-label">
+                    <span>空气密度 (kg/m³)</span>
+                    <span class="val">1.225</span>
+                </div>
+                <input type="range" min="0.1" max="2.0" value="1.225" step="0.005">
+            </div>
+
+            <div class="slider-row">
+                <div class="slider-label">
+                    <span>风源位置 X</span>
+                    <span class="val">-2.0</span>
+                </div>
+                <input type="range" min="-10" max="0" value="-2" step="0.1">
+            </div>
+
+            <div class="divider"></div>
+            <div style="font-size:0.75rem;color:#888;margin-bottom:6px;">速度三分量</div>
+            <div class="number-row">
+                <label>Vx</label>
+                <input type="number" value="50">
+                <label>Vy</label>
+                <input type="number" value="0">
+                <label>Vz</label>
+                <input type="number" value="0">
+            </div>
+
+            <div style="margin-top:6px;">
+                <div class="slider-row" style="margin-bottom:0;">
+                    <div class="slider-label">
+                        <span>温度 / 马赫数</span>
+                        <span class="val">Ma 0.15</span>
+                    </div>
+                    <input type="range" min="0.01" max="1.0" value="0.15" step="0.01">
+                </div>
+            </div>
+        </div>
+
+        <!-- 可视化模式 -->
+        <div class="section">
+            <div class="section-title">可视化模式（可多选叠加）</div>
+            <div class="viz-grid">
+                <label class="viz-item">
+                    <input type="checkbox" checked> 表面压力云图
+                </label>
+                <label class="viz-item">
+                    <input type="checkbox"> 流线追踪
+                </label>
+                <label class="viz-item">
+                    <input type="checkbox"> 矢量箭头
+                </label>
+                <label class="viz-item">
+                    <input type="checkbox"> 压力切片
+                </label>
+                <label class="viz-item">
+                    <input type="checkbox"> 动态粒子
+                </label>
+                <label class="viz-item">
+                    <input type="checkbox"> 等值面
+                </label>
+            </div>
+        </div>
+
+        <!-- 操作 -->
+        <div class="section">
+            <div class="section-title">操作</div>
+            <div class="btn-row">
+                <button class="btn btn-primary">🔄 立即计算</button>
+                <button class="btn btn-secondary">自动更新</button>
+            </div>
+            <div style="margin-top:8px;">
+                <div class="btn-row">
+                    <button class="btn btn-secondary">切换线框</button>
+                    <button class="btn btn-secondary">重置视角</button>
+                    <button class="btn btn-danger">重置</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 结果 -->
+        <div class="section">
+            <div class="section-title">计算结果</div>
+            <div class="result-grid">
+                <div class="result-card">
+                    <div class="label">升力系数 CL</div>
+                    <div class="value">0.234</div>
+                </div>
+                <div class="result-card">
+                    <div class="label">阻力系数 CD</div>
+                    <div class="value">0.045</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ====== 3D 视口 ====== -->
+    <div id="viewport">
+        <div class="placeholder">
+            <div class="icon">🎯</div>
+            <p>3D 场景区域（Three.js 渲染）<br><span style="font-size:0.75rem;color:#444;">鼠标拖拽旋转 · 滚轮缩放 · 右键平移</span></p>
+        </div>
+
+        <div class="legend-box">
+            <div>压力系数 Cp</div>
+            <div class="legend-bar"></div>
+            <div class="legend-labels">
+                <span>-2.0</span>
+                <span>0.0</span>
+                <span>1.0</span>
+            </div>
+        </div>
+
+        <div id="status-bar">
+            <span><span class="dot"></span>就绪</span>
+            <span>面片数: 10 | FPS: 60</span>
+        </div>
+    </div>
+</body>
+</html>
